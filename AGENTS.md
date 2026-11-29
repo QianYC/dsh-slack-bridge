@@ -9,6 +9,7 @@ dsh-slack-bridge: an owner-only Socket Mode Slack bot whose replies come from De
 - `app.js`: Slack events, queues, asynchronous delivery to DSH web sessions and their watchers, commands, the loopback Slack API.
 - `dsh-web.js`: RPC client for the DSH web server (`/api/<method>` with a signed browser cookie).
 - `router.js`: DM intent router.
+- `util.js`: helpers shared by the modules (JSON state files, `clip`, `errText`).
 - `run-bot.ps1`: Windows keepalive for `slack run`. Keep it ASCII-only: Windows PowerShell 5.1 reads BOM-less UTF-8 scripts as the ANSI code page.
 
 ## Rules
