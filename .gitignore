@@ -1,0 +1,8 @@
+node_modules
+state
+logs
+attachments
+bot.config.json
+.env
+*.log
+*.bak-*

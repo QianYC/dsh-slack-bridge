@@ -1,0 +1,37 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "dsh-slack-bridge",
+  "version": "0.1.0",
+  "description": "Owner-only Socket Mode Slack bot backed by DeepSeek Harness (dsh) agents",
+  "main": "app.js",
+  "type": "module",
+  "scripts": {
+    "lint": "npx @biomejs/biome check",
+    "lint:fix": "npx @biomejs/biome check --write",
+    "start": "node app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/QianYC/dsh-slack-bridge.git"
+  },
+  "keywords": [
+    "slack",
+    "bolt",
+    "deepseek-harness",
+    "dsh",
+    "agent"
+  ],
+  "author": "QianYC",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/QianYC/dsh-slack-bridge/issues"
+  },
+  "homepage": "https://github.com/QianYC/dsh-slack-bridge#readme",
+  "dependencies": {
+    "@slack/bolt": "^5.1.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.4",
+    "@slack/cli-hooks": "^2.0.0"
+  }
+}

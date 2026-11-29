@@ -1,0 +1,13 @@
+{
+  "owner": "U0123456789",
+  "slackAppId": "A0123456789",
+  "workdir": "C:\\Users\\you\\source\\repos",
+  "channelWorkdirs": {
+    "C0123456789": "C:\\Users\\you\\Documents\\some-project"
+  },
+  "dshWebUrl": "http://127.0.0.1:3080",
+  "routerLlmUrl": "http://127.0.0.1:4141/v1",
+  "routerModel": "gpt-6-luna",
+  "permissionMode": "workspace-write",
+  "maxConcurrent": 3
+}
