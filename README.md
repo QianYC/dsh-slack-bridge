@@ -17,14 +17,146 @@
 - **外部钩子**：本机应用可以通过 `POST /hook` 注册，接管自己消息串里的主人消息、匹配触发词的顶层消息，以及 `action_id` 以 `hook:<名字>:` 开头的 Block Kit 交互。
 - **常驻运行**：`run-bot.ps1` 守护 `slack run`（崩溃、退出自动重启，带退避），配合 Windows 计划任务开机运行。代码更新后创建 `state/restart-request`，机器人会在空闲时退出并被重新拉起。
 
-## 工作方式
+## 架构
 
+### 总体结构
+
+```mermaid
+flowchart TB
+  owner(["主人<br/>私信 · 频道 · 消息串"])
+  subgraph bridge["dsh-slack-bridge（node app.js）"]
+    entry["事件入口<br/>只认主人 · 去重"]
+    dispatch{"分发器"}
+    router["router.js<br/>私信意图路由"]
+    runner["headless 运行器<br/>按会话排队 · 限并发"]
+    submit["异步投递<br/>submitToWeb"]
+    watch["会话监视器<br/>每个网页会话一个"]
+    api["本机接口 127.0.0.1:3091<br/>/api · /hook"]
+    store[("state/<br/>会话绑定 · 未完成消息<br/>监视进度 · 路由纠正")]
+  end
+  llm["路由模型<br/>OpenAI Responses 兼容端点"]
+  headless["机器人自己的 DSH 会话<br/>dsh --profile headless"]
+  web["DSH 网页服务<br/>「默认工作区」的会话"]
+  apps["本机应用<br/>（外部钩子）"]
+
+  owner <-->|"Socket Mode（slack run）"| entry
+  entry --> dispatch
+  dispatch -->|"顶层私信 · 自动分配开"| router
+  dispatch -->|"已绑定网页会话"| submit
+  dispatch -->|"其余消息"| runner
+  router -.->|"/v1/responses"| llm
+  router --> submit
+  runner --> headless
+  submit -->|"session/prompt"| web
+  watch -->|"session/wait"| web
+  web -.->|"收发 Slack，不接触机器人令牌"| api
+  headless -.-> api
+  api -->|"转发命中的消息与按钮"| apps
 ```
-Slack ──Socket Mode── slack run ── node app.js ─┬─ dsh --profile headless …   （机器人自己的会话）
-                                                ├─ DSH 网页服务 /api/*        （网页会话：提交、等待、列表）
-                                                ├─ 路由模型 /v1/responses     （私信意图判断）
-                                                └─ 127.0.0.1:3091/api         （供 DSH 会话调用的 Slack 接口）
+
+机器人本身不做任务，只负责“消息交给谁”和“结果送回哪里”：执行留在 DSH 会话里，路由模型只做一次轻量的分类。
+
+### 一条消息怎么走
+
+```mermaid
+flowchart TD
+  m["Slack 消息"] --> o{"来自主人？"}
+  o -->|否| drop["忽略"]
+  o -->|是| h{"命中外部钩子？<br/>已注册的消息串 · 触发词"}
+  h -->|是| hook["转给本机应用"]
+  h -->|否| c{"命令？<br/>/ls · /ss · 新会话"}
+  c -->|是| cmd["执行命令并回复"]
+  c -->|否| dm{"顶层私信<br/>且自动分配开？"}
+  dm -->|是| route["意图路由<br/>选定或新建网页会话<br/>（出错时交给机器人自己的会话）"]
+  dm -->|否| b{"已绑定网页会话？"}
+  route --> sub["异步投递到网页会话"]
+  b -->|是| sub
+  b -->|否| bot["机器人自己的会话<br/>每个消息串一个 · 顶层共用滚动会话"]
+  bot --> must{"私信或被 @？"}
+  must -->|是| reply["一定回复"]
+  must -->|否| judge["智能体自己判断<br/>不需要时回答 NO_REPLY"]
 ```
+
+### 私信意图路由
+
+```mermaid
+flowchart TD
+  corr[("纠正样本<br/>state/router.json")] -.-> ask
+  start["顶层私信"] --> pin{"10 分钟内手动 /ss 过？"}
+  pin -->|是| manual["留在手动选的会话"]
+  pin -->|否| ask["路由模型<br/>候选会话标题（最多 12 个）· 当前会话<br/>最近私信 · 历史纠正样本"]
+  ask -->|"current，或短消息且置信度低于 0.5"| cur["当前会话"]
+  ask -->|route| pick["选中的会话"]
+  ask -->|new| fresh["新建网页会话"]
+  ask -.->|"重试一次仍失败"| fb{"消息里点名了某个会话？"}
+  fb -->|是| named["点名的会话"]
+  fb -->|否| cur
+  cur --> tag["投递；回复开头标注【会话标题】"]
+  pick --> tag
+  fresh --> tag
+  named --> tag
+  manual --> tag
+  tag -.->|"发错了：/ss move 序号"| move["撤回并改发到正确会话<br/>同时写入纠正样本"]
+```
+
+只给模型看会话标题：会话内容会随话题漂移，还会吸收发错的消息，实测反而降低准确率。
+
+### 异步投递与回复
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as 主人（Slack）
+  participant B as dsh-slack-bridge
+  participant W as DSH 网页会话
+  participant M as 会话监视器
+  U->>B: 消息（可带文件、图片）
+  B->>B: 下载附件，加 👀
+  B->>W: session/prompt
+  alt 会话正在运行
+    W-->>B: steer：下一步就能看到
+    B-->>U: “已经插进去了，做完一起回复”
+  else 会话空闲
+    W-->>B: 开始新一轮
+  end
+  B->>M: 登记等待者，游标写入 state/watchers.json
+  Note over B: 分发器到此结束，不等回答
+  loop 每次 session/wait 最多 25 秒
+    M->>W: 从游标开始等
+    alt 等审批或回答
+      M-->>U: 提醒去网页处理（同一处只提醒一次）
+    else 会话停下
+      W-->>M: 最新回答 + 这段时间的 turn/end
+    end
+  end
+  M-->>U: 【会话标题】失败原因与建议（如有）+ 回答 + 文件
+```
+
+### 常驻与恢复
+
+```mermaid
+flowchart LR
+  task["Windows 计划任务<br/>登录时启动 · 每 5 分钟检查"] --> ps["run-bot.ps1<br/>单实例 · 看门狗 · 退避重启"]
+  ps --> sr["slack run"] --> app["node app.js"]
+  app <--> st[("state/<br/>pending.json 未完成消息<br/>watchers.json 监视进度<br/>sessions.json · web-bindings.json")]
+  flag["state/restart-request"] -.->|"空闲时退出"| app
+  app -.->|"退出后重新拉起<br/>重放消息 · 恢复监视器"| ps
+```
+
+### 设计思路
+
+不少做法与 [DeepSeek Super-agent](https://github.com/deepseek-ai/dsh-superagent-prototype) 的设计相近：
+
+| 本项目 | Super-agent 中的对应 |
+|---|---|
+| 路由模型只决定“交给谁”，执行留在各会话 | 主会话评估、派工，工单交给独立的执行器会话（Router / Worker） |
+| 每个消息串一个会话，后续消息直接进入 | Thread 与 Subscription：后续讨论直接送到对应工单 |
+| 会话忙时以 steer 插入 | Input 在执行器的下一步送达 |
+| 未完成消息与监视进度持久化，重启后续传 | 先存储再执行，重启后恢复 |
+| `NO_REPLY`：只在需要时说话 | 尽量少占用人的注意力 |
+| 只听主人；会话通过本机接口收发，不接触令牌 | Policy 的准入名单；执行器通过包装命令访问外部，执行变量不含凭据 |
+
+### 代码结构
 
 - `app.js`：Slack 事件处理、队列、异步投递与监视器、命令、本机接口。
 - `dsh-web.js`：DSH 网页服务的 RPC 客户端（会话列表、提交、等待、读取事件）。
