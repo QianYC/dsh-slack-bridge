@@ -1,4 +1,4 @@
-# dsh-slack-bridge
+﻿# dsh-slack-bridge
 
 [English](README.en.md) | 中文
 
@@ -196,7 +196,7 @@ slack run            # 第一次运行时按提示用 manifest.json 创建并安
 | `dshWebUrl` | DSH 网页服务地址（默认 `http://127.0.0.1:3080`） |
 | `routerLlmUrl` / `routerModel` | 私信路由模型的端点与模型 |
 | `permissionMode` | 机器人自己会话的权限（默认 `workspace-write`） |
-| `promptNote` | 附在每条发进网页会话的消息标记里，例如 `请用简体中文回复`。每一轮都会带上；用户级 `AGENTS.md` 只在会话第一次请求时读取，之后的修改到不了已开着的会话 |
+| `promptNote` | 附在每条发进网页会话的消息末尾，例如 `请用简体中文回复`。每一轮都会带上；用户级 `AGENTS.md` 只在会话第一次请求时读取，之后的修改到不了已开着的会话 |
 | `maxConcurrent` / `timeoutMs` | 并发数与单轮超时 |
 
 每个字段也可以用环境变量覆盖：`DSH_BOT_OWNER`、`DSH_BOT_SLACK_APP_ID`、`DSH_BOT_WORKDIR`、`DSH_BOT_CHANNEL_WORKDIRS`（JSON）、`DSH_BIN`、`DSH_WEB_URL`、`DSH_BOT_ROUTER_URL`、`DSH_BOT_ROUTER_MODEL` 等，见 `app.js` 开头的 `CONFIG`。路由模型的 API 密钥取自 `DSH_BOT_ROUTER_KEY` 或 `LOCAL_API_KEY`，都没有时读 copilot-api 自己的配置。

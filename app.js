@@ -940,8 +940,7 @@ async function handle(client, event, meta) {
 
 const shortId = (sessionId) => sessionId.replace(/^session-/, '').slice(0, 8);
 // Marks a Slack message inside a web session prompt; `/ss move` finds a queued prompt by it.
-const slackStamp = (ts) =>
-  `[来自 Slack，${fmtTime(ts)}${CONFIG.promptNote ? `；${CONFIG.promptNote}` : ''}]`;
+const slackStamp = (ts) => `[来自 Slack，${fmtTime(ts)}]`;
 
 function bindChannel(channel, sessionId, title = '') {
   webBindings[channel] = { sessionId, title };
@@ -972,7 +971,9 @@ async function submitToWeb(
   await react(client, 'add', event.channel, event.ts, 'eyes');
   const sid = binding.sessionId;
   try {
-    const prompt = `${slackStamp(event.ts)} ${messageText(event) || '（空消息）'}`;
+    // The note goes last: in a long session, text right before the answer is followed far more
+    // reliably than a bracketed prefix, which reads like metadata.
+    const prompt = `${slackStamp(event.ts)} ${messageText(event) || '（空消息）'}${CONFIG.promptNote ? `\n\n（${CONFIG.promptNote}）` : ''}`;
     const attachments = await downloadAttachments(client, event);
     const before = await dshWeb.sessionState(sid);
     watcherState[sid] ??= {
