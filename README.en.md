@@ -196,6 +196,7 @@ Copy `bot.config.example.json` to `bot.config.json` and fill it in:
 | `dshWebUrl` | DSH web server (default `http://127.0.0.1:3080`) |
 | `routerLlmUrl` / `routerModel` | Endpoint and model of the DM router |
 | `permissionMode` | Permission mode of the bot's own sessions (default `workspace-write`) |
+| `promptNote` | Appended to the stamp of every message delivered to a web session, e.g. `Reply in English`. It reaches every turn; a user-global `AGENTS.md` is read only at a session's first request, so later edits never reach sessions that are already open |
 | `maxConcurrent` / `timeoutMs` | Concurrency and per-turn timeout |
 
 Every field can be overridden with an environment variable: `DSH_BOT_OWNER`, `DSH_BOT_SLACK_APP_ID`, `DSH_BOT_WORKDIR`, `DSH_BOT_CHANNEL_WORKDIRS` (JSON), `DSH_BIN`, `DSH_WEB_URL`, `DSH_BOT_ROUTER_URL`, `DSH_BOT_ROUTER_MODEL`, and so on; see `CONFIG` at the top of `app.js`. The router's API key comes from `DSH_BOT_ROUTER_KEY` or `LOCAL_API_KEY`, else from copilot-api's own config.

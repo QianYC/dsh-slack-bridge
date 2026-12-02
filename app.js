@@ -94,6 +94,10 @@ const CONFIG = {
     'http://127.0.0.1:4141/v1',
   ),
   routerModel: setting('DSH_BOT_ROUTER_MODEL', 'routerModel', 'gpt-6-luna'),
+  // Appended to the "[来自 Slack，<time>]" stamp of every message delivered to a DSH web session,
+  // e.g. "请用简体中文回复". It reaches every turn, unlike a user-global AGENTS.md, which a session
+  // only reads at its first request (later external edits never reach long-lived sessions).
+  promptNote: setting('DSH_BOT_PROMPT_NOTE', 'promptNote', ''),
   // Per-channel working directories for the bot's own sessions: { "<channel id>": "<dir>" }.
   channelWorkdirs: jsonSetting(
     'DSH_BOT_CHANNEL_WORKDIRS',
@@ -936,7 +940,8 @@ async function handle(client, event, meta) {
 
 const shortId = (sessionId) => sessionId.replace(/^session-/, '').slice(0, 8);
 // Marks a Slack message inside a web session prompt; `/ss move` finds a queued prompt by it.
-const slackStamp = (ts) => `[来自 Slack，${fmtTime(ts)}]`;
+const slackStamp = (ts) =>
+  `[来自 Slack，${fmtTime(ts)}${CONFIG.promptNote ? `；${CONFIG.promptNote}` : ''}]`;
 
 function bindChannel(channel, sessionId, title = '') {
   webBindings[channel] = { sessionId, title };

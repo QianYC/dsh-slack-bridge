@@ -9,5 +9,6 @@
   "routerLlmUrl": "http://127.0.0.1:4141/v1",
   "routerModel": "gpt-6-luna",
   "permissionMode": "workspace-write",
-  "maxConcurrent": 3
+  "maxConcurrent": 3,
+  "promptNote": ""
 }
